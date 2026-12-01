@@ -1,21 +1,40 @@
 package com.saihgupr.androidrelay
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
 import org.eclipse.paho.client.mqttv3.*
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
 
-class MqttRelay(private val context: Context) {
-    private val prefs = context.getSharedPreferences("mqtt_config", Context.MODE_PRIVATE)
-    
+data class MqttConfig(
+    val brokerIp: String,
+    val topic: String,
+    val useAuth: Boolean,
+    val username: String,
+    val password: String
+) {
+    companion object {
+        fun fromPrefs(prefs: SharedPreferences): MqttConfig = MqttConfig(
+            brokerIp = prefs.getString("broker_ip", "192.168.1.199") ?: "192.168.1.199",
+            topic = prefs.getString("topic", "android_tv/playback_state") ?: "android_tv/playback_state",
+            useAuth = prefs.getBoolean("use_auth", false),
+            username = prefs.getString("username", "") ?: "",
+            password = prefs.getString("password", "") ?: ""
+        )
+    }
+}
+
+class MqttRelay(
+    context: Context,
+    private val config: MqttConfig = MqttConfig.fromPrefs(
+        context.getSharedPreferences("mqtt_config", Context.MODE_PRIVATE)
+    )
+) {
     private val serverUri: String
-        get() {
-            val host = prefs.getString("broker_ip", "192.168.1.199")
-            return "tcp://$host:1883"
-        }
-        
+        get() = "tcp://${config.brokerIp}:1883"
+
     private val defaultTopic: String
-        get() = prefs.getString("topic", "android_tv/playback_state") ?: "android_tv/playback_state"
+        get() = config.topic
 
     private val clientId = "AndroidTVRelay_${android.os.Build.ID}_${java.util.UUID.randomUUID().toString().take(4)}"
     private var mqttClient: MqttClient? = null
@@ -37,11 +56,11 @@ class MqttRelay(private val context: Context) {
                     options.isCleanSession = true
                     options.connectionTimeout = 10
 
-                    if (prefs.getBoolean("use_auth", false)) {
-                        options.userName = prefs.getString("username", "")
-                        options.password = prefs.getString("password", "")?.toCharArray()
+                    if (config.useAuth) {
+                        options.userName = config.username
+                        options.password = config.password.toCharArray()
                     }
-                    
+
                     mqttClient?.setCallback(object : MqttCallbackExtended {
                         override fun connectComplete(reconnect: Boolean, serverURI: String?) {
                             Log.i("AndroidRelay", "Connect successful to $serverURI (reconnect: $reconnect)")

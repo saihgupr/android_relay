@@ -71,7 +71,14 @@ class MainActivity : AppCompatActivity() {
             if (isTesting) return@setOnClickListener
             
             isTesting = true
-            val mqtt = MqttRelay(this)
+            val testConfig = MqttConfig(
+                brokerIp = mqttBrokerEdit.text.toString(),
+                topic = mqttTopicEdit.text.toString(),
+                useAuth = mqttAuthSwitch.isChecked,
+                username = mqttUsernameEdit.text.toString(),
+                password = mqttPasswordEdit.text.toString()
+            )
+            val mqtt = MqttRelay(this, testConfig)
             testResultText.text = "Initializing..."
             testResultText.setTextColor(getColor(R.color.text_secondary))
             
